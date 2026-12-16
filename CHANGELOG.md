@@ -2,6 +2,14 @@
 
 All notable changes to `dsh-chat-toc` will be documented in this file.
 
+## [0.5.4] - 2026-12-16
+
+### Added
+
+- 新增 27 个测试（Node 内置 test runner）：`tests/logic.test.mjs`、`toc-model.test.mjs`、`i18n.test.mjs`、`build-smoke.test.mjs`（纯函数、三语词典、目录模型、bundle 装载与最小 fake DOM 的 apply 生命周期）。`npm test` 一键构建 + 运行。
+- `src/client/logic.ts`：把 aria-label 轮次解析、会话日志 → 轮次、预览合并、Markdown 大纲、TOC 过滤等纯函数抽出（行为不变），供测试直接 import 真实实现。
+- 三语 README 新增「开发与测试」章节；新增 `.github/workflows/test.yml`（Node 22：npm ci → typecheck → npm test）。
+
 ## [0.5.3] - 2026-11-23
 
 ### Added

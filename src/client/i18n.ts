@@ -10,7 +10,7 @@ export type Lang = 'zh' | 'en' | 'es'
 
 type Dict = Record<string, string>
 
-const DICTS: Record<Lang, Dict> = {
+export const DICTS: Record<Lang, Dict> = {
   zh: {
     'card.notLoaded': '该轮对话尚未加载',
     'card.notLoadedHint': '向下滚动或点击该刻度即可加载',
@@ -92,14 +92,18 @@ function notify(): void {
   for (const fn of listeners) fn()
 }
 
-function detectLang(): Lang {
-  const active = locale?.getLocale().active
+/** 按平台语言与浏览器语言解析界面语言。 */
+export function resolveLang(active: string | undefined, navLanguage: string): Lang {
   if (active === 'zh') return 'zh'
-  const nav = (navigator.language || '').toLowerCase()
+  const nav = navLanguage.toLowerCase()
   if (nav.startsWith('es')) return 'es'
   if (active === 'en') return 'en'
   if (nav.startsWith('zh')) return 'zh'
   return 'zh'
+}
+
+function detectLang(): Lang {
+  return resolveLang(locale?.getLocale().active, navigator.language || '')
 }
 
 /** 接入平台 locale 服务；从 client 入口调用一次。 */

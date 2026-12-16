@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useT } from './i18n.ts'
+import { buildTocMarkdown, filterTocItems, type TocFilter } from './logic.ts'
 
 export interface TocItem {
   key: string
@@ -264,7 +265,7 @@ export function TocBar(props: { scrollEl: HTMLElement; items: TocItem[] }): Reac
   const [query, setQuery] = useState('')
   const [copied, setCopied] = useState(false)
   const [starOnly, setStarOnly] = useState(false)
-  const [typeFilter, setTypeFilter] = useState<'all' | 'code' | 'tool'>('all')
+  const [typeFilter, setTypeFilter] = useState<TocFilter>('all')
 
   const [starred, setStarred] = useState<Set<string>>(() => {
     try {
@@ -341,12 +342,7 @@ export function TocBar(props: { scrollEl: HTMLElement; items: TocItem[] }): Reac
 
   const exportMarkdown = useCallback(() => {
     if (items.length === 0) return
-    const lines = items.map((item, idx) => {
-      const role = item.kind === 'user' ? '👤 User' : item.kind === 'assistant' ? '🤖 Assistant' : '💬 Message'
-      const star = starred.has(item.key) ? ' ⭐' : ''
-      return `${idx + 1}. **${role}**${star}: ${item.text || item.key}`
-    })
-    const doc = `# 对话大纲目录\n\n共 ${items.length} 条记录：\n\n${lines.join('\n')}\n`
+    const doc = buildTocMarkdown(items, starred)
     if (navigator?.clipboard?.writeText) {
       void navigator.clipboard.writeText(doc).then(() => {
         setCopied(true)
@@ -394,22 +390,10 @@ export function TocBar(props: { scrollEl: HTMLElement; items: TocItem[] }): Reac
     }
   }, [scrollEl])
 
-  const filtered = useMemo(() => {
-    let list = items
-    if (starOnly) {
-      list = list.filter((it) => starred.has(it.key))
-    }
-    if (typeFilter === 'code') {
-      list = list.filter((it) => it.tag === 'code' || (it.preview && /```|function|import|class|const|let|var|def\s/i.test(it.preview)))
-    } else if (typeFilter === 'tool') {
-      list = list.filter((it) => it.tag === 'tool' || (it.preview && /\[tool|工具调用|tool call/i.test(it.preview)))
-    }
-    if (query.trim()) {
-      const q = query.trim().toLowerCase()
-      list = list.filter((it) => it.text.toLowerCase().includes(q) || (it.preview ?? '').toLowerCase().includes(q))
-    }
-    return list
-  }, [items, starOnly, typeFilter, query, starred])
+  const filtered = useMemo(
+    () => filterTocItems(items, { starOnly, typeFilter, query, starred }),
+    [items, starOnly, typeFilter, query, starred],
+  )
 
   const jumpTo = useCallback((item: TocItem) => {
     if (!pinned) setOpen(false)

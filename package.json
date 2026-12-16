@@ -1,6 +1,6 @@
 {
   "name": "dsh-chat-toc",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "description": "DSH web GUI chat table-of-contents: native Turn Rail enhancer with rich previews, bookmarks, search, and Markdown outline export.",
   "license": "MIT",
   "author": "Jaden Tang <jaden.tang@sjfood.com>",
@@ -39,7 +39,8 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-client-locale": ">=0.1.5-rc.2 <0.3.0",

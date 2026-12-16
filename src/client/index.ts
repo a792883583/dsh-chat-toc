@@ -9,6 +9,14 @@
 
 import { createElement, useEffect } from 'react'
 import { initI18n, t } from './i18n.ts'
+import {
+  buildChatOutlineMarkdown,
+  parseTurnFromAriaLabel,
+  parseTurns,
+  pickTurnPreview,
+  sessionIdFromLocation,
+  type TurnContent,
+} from './logic.ts'
 
 interface ClientContext {
   effect(fn: () => (() => void) | void, name: string): void
@@ -75,10 +83,7 @@ const SEL_MARK_UNLOADED = '[class*="_markUnloaded"]'
  * 却提示未加载。故此处以官方 aria-label 为唯一权威来源。
  */
 function turnFromAriaLabel(el: HTMLElement | null): number {
-  if (el === null) return 0
-  const label = el.getAttribute('aria-label') ?? ''
-  const m = label.match(/(\d+)(?!.*\d)/)
-  return m === null ? 0 : Number(m[1])
+  return el === null ? 0 : parseTurnFromAriaLabel(el.getAttribute('aria-label'))
 }
 
 const STYLE = `
@@ -319,10 +324,7 @@ export function apply(ctx: ClientContext): void {
 
     const getSessionId = (): string => {
       if (activeSessionId) return activeSessionId
-      const match = window.location.pathname.match(/\/session\/([^\/]+)/) ||
-                    window.location.hash.match(/session\/([^\/]+)/) ||
-                    window.location.href.match(/session-([a-zA-Z0-9_-]+)/)
-      return match ? match[1] : 'default-session'
+      return sessionIdFromLocation(window.location)
     }
 
     const getStarredKeys = (): Set<string> => {
@@ -376,7 +378,6 @@ export function apply(ctx: ClientContext): void {
      *   · `assistant/message { turn:N, message.content:[{type:'text',text}] }` —— 助手回复
      * 这样预览内容与滚动、与 DOM 是否加载完全无关。
      */
-    type TurnContent = { prompt: string; response: string }
     /** 一个会话的历史回填状态：记录按 seq 递增累积，map 为解析结果。 */
     type SessionHistory = {
       at: number
@@ -393,78 +394,6 @@ export function apply(ctx: ClientContext): void {
     const PAGE_RECORDS = 300
     /** 安全上限：极端大会话不至于把内存吃光（约 4 万条记录）。 */
     const RECORD_CAP = 40000
-
-    /** 取一段 content 数组里的纯文本（跳过 tool-call / tool-result 等）。 */
-    const textOf = (content: unknown): string => {
-      if (!Array.isArray(content)) return ''
-      const parts: string[] = []
-      for (const part of content) {
-        const p = part as { type?: string; text?: unknown }
-        if (p?.type === 'text' && typeof p.text === 'string' && p.text.trim() !== '') parts.push(p.text.trim())
-      }
-      return parts.join(' ').trim()
-    }
-
-    /**
-     * 把会话日志记录解析成「轮次 → 提问/回复」。
-     *
-     * assistant/message 自带权威的 data.turn；user/message 不带 turn，归属于它后面的
-     * 助手轮次（按出现顺序排队，遇到该轮的 assistant/message 时一次性取走）。
-     */
-    const parseTurns = (records: unknown[]): Map<number, TurnContent> => {
-      const map = new Map<number, TurnContent>()
-      const pending = new Map<number, string[]>()
-      const pendingOrder: number[] = []
-      let lastTurn = 0
-
-      const takePending = (t: number): string => {
-        const queue = pending.get(t)
-        if (queue === undefined || queue.length === 0) return ''
-        const joined = queue.join('\n')
-        pending.set(t, [])
-        return joined
-      }
-
-      for (const raw of records) {
-        const ev = (raw as { event?: { type?: string; data?: Record<string, unknown> } })?.event
-        if (ev?.type === undefined) continue
-        const d = ev.data ?? {}
-        if (ev.type === 'turn/start') {
-          if (typeof d.turn === 'number') lastTurn = d.turn
-          continue
-        }
-        if (ev.type === 'user/message') {
-          const text = textOf(d.content)
-          if (text === '') continue
-          const t = typeof d.turn === 'number' ? d.turn : lastTurn
-          if (t === 0) continue
-          const queue = pending.get(t) ?? []
-          queue.push(text)
-          pending.set(t, queue)
-          if (!pendingOrder.includes(t)) pendingOrder.push(t)
-          continue
-        }
-        if (ev.type === 'assistant/message') {
-          const t = typeof d.turn === 'number' ? d.turn : lastTurn
-          if (t === 0) continue
-          const text = textOf((d.message as { content?: unknown })?.content)
-          if (text === '') continue
-          const cur = map.get(t) ?? { prompt: '', response: '' }
-          if (cur.prompt === '') cur.prompt = takePending(t)
-          cur.response = cur.response === '' ? text : `${cur.response} ${text}`
-          map.set(t, cur)
-          lastTurn = t
-        }
-      }
-      // 兜底：把没等到助手回复的 user 文本也落到轮次上，避免整轮缺失。
-      for (const t of pendingOrder) {
-        const queue = pending.get(t)
-        if (queue !== undefined && queue.length > 0 && !map.has(t)) {
-          map.set(t, { prompt: queue.join('\n'), response: '' })
-        }
-      }
-      return map
-    }
 
     /** 当前会话 id：优先取插槽探针写入的标准 props，退化为列表首项。 */
     const currentSessionId = (): string => {
@@ -1030,15 +959,14 @@ export function apply(ctx: ClientContext): void {
           const streaming = liveTextByTurn.get(turnNum) ?? ''
 
           // 各字段独立取第一个非空值：日志 → DOM → 官方预览卡 → 流式增量。
-          const promptText = logged?.prompt || dom?.promptText || official.prompt || ''
-          const responseText = logged?.response || dom?.responseText || official.response || streaming
-          if (promptText === '' && responseText === '') return false
+          const preview = pickTurnPreview(logged, dom, official, streaming)
+          if (preview === null) return false
 
           showCard(
             turnNum - 1 >= 0 ? turnNum - 1 : 0,
             dom?.key || `turn:${turnNum}`,
-            promptText,
-            responseText,
+            preview.prompt,
+            preview.response,
             centerY,
             rightDist,
           )
@@ -1303,15 +1231,14 @@ export function apply(ctx: ClientContext): void {
         exportBtn.onclick = (e) => {
           e.stopPropagation()
           const rows = document.querySelectorAll<HTMLElement>('[data-chat-anchor-key]')
-          const lines: string[] = []
-          rows.forEach((row, i) => {
-            const kind = row.dataset.chatFlowKind === 'user' ? '👤 User' : '🤖 Assistant'
-            // 与卡片/收藏同一口径：用户行优先取气泡内文本（排除时间戳等旁支元素）。
+          const entries: { user: boolean; text: string }[] = []
+          // 与卡片/收藏同一口径：用户行优先取气泡内文本（排除时间戳等旁支元素）。
+          rows.forEach((row) => {
             const bubble = row.querySelector<HTMLElement>('[class*="_bubble"]')
             const text = ((bubble ?? row).textContent || '').replace(/\s+/g, ' ').trim().slice(0, 100)
-            if (text) lines.push(`${i + 1}. **${kind}**: ${text}`)
+            entries.push({ user: row.dataset.chatFlowKind === 'user', text })
           })
-          const md = `# 对话结构大纲\n\n共 ${lines.length} 轮消息：\n\n${lines.join('\n')}\n`
+          const md = buildChatOutlineMarkdown(entries)
           if (navigator?.clipboard?.writeText) {
             void navigator.clipboard.writeText(md).then(() => {
               exportBtn.style.color = '#16a34a'

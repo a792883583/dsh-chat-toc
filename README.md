@@ -63,6 +63,17 @@ dsh plugin --profile web add dsh-chat-toc
 
 > 本地开发时可用 `dsh plugin --profile web add link:/path/to/dsh-chat-toc` 以链接方式安装，修改源码后 `npm run build` 并刷新页面即可生效。
 
+## 开发与测试
+
+```sh
+npm ci
+npm run typecheck
+npm test
+```
+
+`npm test` 先构建再用 Node 内置 test runner 跑 27 个测试：`tests/logic.test.mjs`（aria-label 轮次解析、会话日志 → 轮次、预览合并、Markdown 大纲）、`toc-model.test.mjs`（目录模型过滤 / 排序）、`i18n.test.mjs`（三语词典与语言解析）、`build-smoke.test.mjs`（host/client bundle 可加载、最小 fake DOM 下 `apply` 的样式注入 / slot 注册 / 清理）。纯函数抽到 `src/client/logic.ts`，测试直接 import 真实实现。CI：`.github/workflows/test.yml`。
+
+
 ## 反馈
 
 使用中遇到问题或有功能建议？欢迎到 [GitHub Issues](https://github.com/a792883583/dsh-chat-toc/issues) 提交反馈，感谢支持！

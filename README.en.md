@@ -61,6 +61,17 @@ dsh plugin --profile web add dsh-chat-toc
 
 After updating, refresh your `dsh web` browser tab to enjoy the upgraded experience.
 
+## Development & tests
+
+```sh
+npm ci
+npm run typecheck
+npm test
+```
+
+`npm test` builds then runs 27 tests with Node's built-in test runner: `tests/logic.test.mjs` (turn parsing from aria-label, session log → turns, preview merging, Markdown outline), `toc-model.test.mjs` (TOC model filtering / ordering), `i18n.test.mjs` (trilingual dictionaries and language resolution), `build-smoke.test.mjs` (host/client bundles load; `apply` injects styles, registers slots and cleans up under a minimal fake DOM). Pure functions live in `src/client/logic.ts` and tests import the real implementation. CI: `.github/workflows/test.yml`.
+
+
 ## Feedback
 
 Found a bug or have a suggestion? Feel free to open an issue on [GitHub Issues](https://github.com/a792883583/dsh-chat-toc/issues).
