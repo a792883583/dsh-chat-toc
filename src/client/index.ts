@@ -14,12 +14,30 @@ import {
   parseTurnFromAriaLabel,
   parseTurns,
   pickTurnPreview,
+  cardPlacementForRail,
+  type PreviewCardPlacement,
   sessionIdFromLocation,
   type TurnContent,
 } from './logic.ts'
 
+interface ChatTocMenuItem {
+  id: string
+  label: string
+  separatorBefore?: boolean
+  run?: () => void | Promise<void>
+}
+
 interface ClientContext {
   effect(fn: () => (() => void) | void, name: string): void
+  /** DSH 0.3+：官方会话「更多操作」菜单；0.2 没有，回退顶部胶囊。 */
+  contextMenus?: {
+    register(input: {
+      id: string
+      target: string
+      order?: number
+      resolve: (target: { sessionId?: string }) => ChatTocMenuItem[]
+    }): () => void
+  }
   locale?: {
     getLocale(): { active: string }
     subscribe(fn: () => void): () => void
@@ -284,6 +302,46 @@ html.dark .dsh-top-btn:hover {
 .dsh-filter-starred [class*="_mark"]:not(.dsh-mark-starred):before {
   opacity: 0.08 !important;
 }
+/* 「更多操作」菜单触发的搜索条（按需出现，不占顶栏） */
+.dsh-toc-search {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1400;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 32px));
+  padding: 8px 10px 8px 14px;
+  border: 1px solid var(--dsw-alias-border-l4, rgba(128, 128, 128, 0.22));
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1, #ffffff);
+  box-shadow: var(--dsw-elevation-panel, 0 8px 24px rgba(0, 0, 0, 0.12));
+  color: var(--dsw-alias-label-primary, #24292f);
+}
+.dsh-toc-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+.dsh-toc-search input::placeholder { color: var(--dsw-alias-label-caption, #8a9099); }
+.dsh-toc-search-hint {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--dsw-alias-border-l4, rgba(128, 128, 128, 0.22));
+  border-radius: 5px;
+  color: var(--dsw-alias-label-caption, #8a9099);
+  font-size: 11px;
+  line-height: 18px;
+}
+
 `
 
 let styleInjected = false
@@ -317,6 +375,13 @@ export function apply(ctx: ClientContext): void {
     })
   } catch (error) {
     console.warn('dsh-chat-toc: session probe registration failed', error)
+  }
+
+  // 热重载可能保留上一代实例；新实例接管时先释放旧实例，杜绝双份预览/胶囊。
+  const liveRegistry: Window & { __dshChatTocDispose?: () => void } = window
+  const before = liveRegistry.__dshChatTocDispose
+  if (typeof before === 'function') {
+    try { before() } catch {}
   }
 
   ctx.effect(() => {
@@ -359,10 +424,19 @@ export function apply(ctx: ClientContext): void {
     }
 
     let starOnly = false
+    let codeOnly = false
+    let nativeMenuActive = false
+    let disposeNativeMenu: (() => void) | undefined
+    let searchBox: HTMLElement | null = null
     let searchExpanded = false
     let searchQuery = ''
     let currentCard: HTMLElement | null = null
     let hideTimer = 0
+    const pruneForeignCards = (): void => {
+      document.querySelectorAll<HTMLElement>('.dsh-enhanced-preview-card').forEach((el) => {
+        if (el !== currentCard) el.remove()
+      })
+    }
 
     /* ================= 会话历史读取（不依赖 DOM 虚拟化） =================
      *
@@ -608,14 +682,21 @@ export function apply(ctx: ClientContext): void {
       }
       return st?.map ?? new Map()
     }
+    type CardPlacement = PreviewCardPlacement
+    const applyCardPlacement = (card: HTMLElement, placement: CardPlacement): void => {
+      card.style.top = `${placement.top}px`
+      card.style.right = placement.right === null ? '' : `${placement.right}px`
+      card.style.left = placement.left === null ? '' : `${placement.left}px`
+    }
+
     // 显示卡片
-    const showCard = (turnIndex: number, anchorKey: string, promptText: string, responseText: string, targetY: number, rightDist: number) => {
+    const showCard = (turnIndex: number, anchorKey: string, promptText: string, responseText: string, placement: CardPlacement) => {
+      pruneForeignCards()
       window.clearTimeout(hideTimer)
       const stableKey = anchorKey || promptText.trim().slice(0, 40)
 
       if (currentCard && currentCard.dataset.key === stableKey) {
-        currentCard.style.top = `${targetY}px`
-        currentCard.style.right = `${rightDist}px`
+        applyCardPlacement(currentCard, placement)
         /* ⚠️ 同一 key 也必须**同步内容**，不能只挪位置。
          *
          * 卡片常先以「仅有提问」创建（日志回填未完成、或该轮回答尚在流式输出），
@@ -645,8 +726,7 @@ export function apply(ctx: ClientContext): void {
       const card = document.createElement('div')
       card.className = 'dsh-enhanced-preview-card'
       card.dataset.key = stableKey
-      card.style.top = `${targetY}px`
-      card.style.right = `${rightDist}px`
+      applyCardPlacement(card, placement)
 
       card.onmouseenter = () => window.clearTimeout(hideTimer)
       card.onmouseleave = () => scheduleHide()
@@ -736,7 +816,9 @@ export function apply(ctx: ClientContext): void {
     }
 
     const updateRailMarks = () => {
-      const rail = document.querySelector<HTMLElement>(SEL_FRAME)
+      // 0.3.0-rc.4 起页面上有多个 *_frame（布局/滚动容器）；只有包住刻度按钮的才是轨道。
+      const anyMark = document.querySelector<HTMLElement>(SEL_MARK_BUTTON)
+      const rail = anyMark?.closest<HTMLElement>(SEL_FRAME) ?? document.querySelector<HTMLElement>(SEL_FRAME)
       if (!rail) return
 
       if (starOnly) {
@@ -809,6 +891,14 @@ export function apply(ctx: ClientContext): void {
           }
           if (searchQuery && text.toLowerCase().includes(searchQuery)) {
             isMatch = true
+          }
+          if (codeOnly) {
+            const rowsOfTurn = rows.filter((r) => r.dataset.chatTurn === String(turnNum))
+            const hasCodeOrTool = rowsOfTurn.some((r) =>
+              r.dataset.chatFlowKind === 'tool-call'
+              || r.querySelector('pre, code, [class*="codeBlock"]') !== null
+              || (r.textContent ?? '').includes('```'))
+            if (hasCodeOrTool) isMatch = true
           }
         }
 
@@ -916,7 +1006,9 @@ export function apply(ctx: ClientContext): void {
         const rect = markBtn.getBoundingClientRect()
         const centerY = rect.top + rect.height / 2
 
-        const rightDist = window.innerWidth - rail.getBoundingClientRect().left + 12
+        // 0.3.0-rc.4 把 TurnRail 移到了左侧（frame.left 很小）：卡片必须放到轨道右侧，不能再用 right 定位。
+        const railRect = rail.getBoundingClientRect()
+        const placement: CardPlacement = cardPlacementForRail(railRect, window.innerWidth, centerY)
 
         /* 轮次号的唯一权威来源：官方刻度 aria-label 里的 {turn} 数字。
          * 官方 items 的 turn 号**不保证从 1 连续**（历史分页/压缩会产生空洞），
@@ -967,8 +1059,7 @@ export function apply(ctx: ClientContext): void {
             dom?.key || `turn:${turnNum}`,
             preview.prompt,
             preview.response,
-            centerY,
-            rightDist,
+            placement,
           )
           return true
         }
@@ -1014,8 +1105,7 @@ export function apply(ctx: ClientContext): void {
           const card = document.createElement('div')
           card.className = 'dsh-enhanced-preview-card'
           card.dataset.key = notLoadedKey
-          card.style.top = `${centerY}px`
-          card.style.right = `${rightDist}px`
+          applyCardPlacement(card, placement)
           card.onmouseenter = () => window.clearTimeout(hideTimer)
           card.onmouseleave = () => scheduleHide()
           const promptEl = document.createElement('div')
@@ -1029,8 +1119,7 @@ export function apply(ctx: ClientContext): void {
           document.body.appendChild(card)
           currentCard = card
         } else {
-          currentCard.style.top = `${centerY}px`
-          currentCard.style.right = `${rightDist}px`
+          applyCardPlacement(currentCard, placement)
         }
         return
       } else {
@@ -1039,8 +1128,143 @@ export function apply(ctx: ClientContext): void {
     }
     window.addEventListener('mousemove', onMouseMove, { passive: true })
 
+    // ---------- 「更多操作」菜单（DSH 0.3+）与按需搜索条 ----------
+    const collectOutlineMarkdown = (): string => {
+      const rows = document.querySelectorAll<HTMLElement>('[data-chat-anchor-key]')
+      const entries: { user: boolean; text: string }[] = []
+      rows.forEach((row) => {
+        const bubble = row.querySelector<HTMLElement>('[class*="_bubble"]')
+        const text = ((bubble ?? row).textContent || '').replace(/\s+/g, ' ').trim().slice(0, 100)
+        entries.push({ user: row.dataset.chatFlowKind === 'user', text })
+      })
+      return buildChatOutlineMarkdown(entries)
+    }
+
+    const copyOutlineToClipboard = (): Promise<boolean> => {
+      if (!navigator?.clipboard?.writeText) return Promise.resolve(false)
+      return navigator.clipboard.writeText(collectOutlineMarkdown()).then(() => true).catch(() => false)
+    }
+
+    const closeSearchBox = (): void => {
+      searchBox?.remove()
+      searchBox = null
+      searchQuery = ''
+      updateRailMarks()
+    }
+
+    const openSearchBox = (): void => {
+      if (searchBox !== null && searchBox.isConnected) {
+        searchBox.querySelector('input')?.focus()
+        return
+      }
+      const box = document.createElement('div')
+      box.className = 'dsh-toc-search'
+      box.setAttribute('role', 'search')
+      const input = document.createElement('input')
+      input.type = 'text'
+      input.placeholder = t('menu.searchPlaceholder')
+      input.setAttribute('aria-label', t('menu.search'))
+      const hint = document.createElement('span')
+      hint.className = 'dsh-toc-search-hint'
+      hint.textContent = 'Esc'
+      box.appendChild(input)
+      box.appendChild(hint)
+      document.body.appendChild(box)
+      searchBox = box
+
+      let deepSearching = false
+      const loadOlder = async (): Promise<boolean> => {
+        const btns = Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
+        const btn = btns.find((b) =>
+          (b.textContent || '').includes('加载更早')
+          || (b.textContent || '').includes('Load earlier')
+          || (b.textContent || '').includes('Cargar anteriores'))
+        if (btn !== undefined && !btn.disabled) {
+          btn.click()
+          await new Promise((resolve) => setTimeout(resolve, 600))
+          return true
+        }
+        return false
+      }
+      input.oninput = () => {
+        searchQuery = input.value.trim().toLowerCase()
+        updateRailMarks()
+        if (searchQuery !== '') {
+          const rows = document.querySelectorAll<HTMLElement>('[data-chat-anchor-key]')
+          for (const r of rows) {
+            if ((r.textContent || '').toLowerCase().includes(searchQuery)) {
+              r.scrollIntoView({ behavior: 'smooth', block: 'center' })
+              break
+            }
+          }
+        }
+      }
+      input.onkeydown = async (e) => {
+        if (e.key === 'Escape') { closeSearchBox(); return }
+        if (e.key === 'Enter' && searchQuery !== '') {
+          if (deepSearching) return
+          deepSearching = true
+          input.placeholder = t('menu.searchDeep')
+          let found = false
+          let attempts = 0
+          while (attempts < 12) {
+            const rows = document.querySelectorAll<HTMLElement>('[data-chat-anchor-key]')
+            for (const r of rows) {
+              if ((r.textContent || '').toLowerCase().includes(searchQuery)) {
+                r.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                updateRailMarks()
+                found = true
+                break
+              }
+            }
+            if (found) break
+            const hasMore = await loadOlder()
+            if (!hasMore) break
+            attempts += 1
+          }
+          input.placeholder = found ? t('menu.searchFound') : t('menu.searchNotFound')
+          updateRailMarks()
+          deepSearching = false
+          setTimeout(() => { if (input.isConnected) input.placeholder = t('menu.searchPlaceholder') }, 3000)
+        }
+      }
+      input.focus()
+    }
+
+    const mountNativeMenu = (scope: { contextMenus?: NonNullable<ClientContext['contextMenus']> }): void => {
+      const menus = scope.contextMenus
+      if (menus === undefined || typeof menus.register !== 'function') return
+      try {
+        disposeNativeMenu = menus.register({
+          id: 'chat-toc.actions',
+          target: 'sessionHeader',
+          order: 300,
+          resolve: () => [
+            { id: 'chat-toc.search', label: t('menu.search'), separatorBefore: true, run: () => openSearchBox() },
+            { id: 'chat-toc.star', label: starOnly ? t('menu.starActive') : t('menu.star'), run: () => { starOnly = !starOnly; updateRailMarks() } },
+            { id: 'chat-toc.code', label: codeOnly ? t('menu.codeActive') : t('menu.code'), run: () => { codeOnly = !codeOnly; updateRailMarks() } },
+            { id: 'chat-toc.export', label: t('menu.export'), run: () => { void copyOutlineToClipboard() } },
+          ],
+        })
+        nativeMenuActive = true
+        document.querySelector('.dsh-top-capsule')?.remove()
+      } catch (error) {
+        console.warn('dsh-chat-toc: context menu registration failed; falling back to capsule', error)
+      }
+    }
+
     // 4. 方案 A：在聊天窗口右上角顶栏（模型选择器与 ··· 之间）常驻精致操作胶囊
     const syncTopCapsule = () => {
+      // 新版有官方「更多操作」菜单时，操作都放菜单里，不再往顶栏塞按钮。
+      if (nativeMenuActive) {
+        document.querySelector('.dsh-top-capsule')?.remove()
+        return
+      }
+      // 只挂到真正的对话页：0.3.0-rc.4 的插件页等也有顶栏按钮，不能误当锚点。
+      if (document.querySelector('[data-chat-anchor-key], [data-conversation-scroll]') === null) {
+        document.querySelector('.dsh-top-capsule')?.remove()
+        return
+      }
       // 严禁注入到左侧边栏、弹窗、下拉菜单中
       const allButtons = Array.from(document.querySelectorAll<HTMLElement>('button'))
       
@@ -1192,7 +1416,6 @@ export function apply(ctx: ClientContext): void {
         capsule.appendChild(starBtn)
 
         // 💻 仅看代码块
-        let codeOnly = false
         const codeBtn = document.createElement('button')
         codeBtn.className = 'dsh-top-btn'
         codeBtn.title = '仅高亮包含代码/工具调用的轮次'
@@ -1207,13 +1430,7 @@ export function apply(ctx: ClientContext): void {
           e.stopPropagation()
           codeOnly = !codeOnly
           codeBtn.classList.toggle('active', codeOnly)
-          if (codeOnly) {
-            codeBtn.style.color = 'var(--toc-accent, #3b82f6)'
-            searchQuery = '```'
-          } else {
-            codeBtn.style.color = ''
-            searchQuery = ''
-          }
+          codeBtn.style.color = codeOnly ? 'var(--toc-accent, #3b82f6)' : ''
           updateRailMarks()
         }
         capsule.appendChild(codeBtn)
@@ -1266,16 +1483,25 @@ export function apply(ctx: ClientContext): void {
       }
     }
 
+    // 0.3+ 才有 contextMenus：用可选 inject 探测，0.2 上回调不会运行，继续用旧胶囊。
+    try {
+      ctx.inject?.(['contextMenus'], mountNativeMenu)
+    } catch (error) {
+      console.warn('dsh-chat-toc: contextMenus unavailable; using top capsule', error)
+    }
+
     // 定时维护轨道标记与顶栏胶囊
     const timer = window.setInterval(() => {
       if (disposed) return
       syncTopCapsule()
       updateRailMarks()
       suppressOfficialPreview()
+      pruneForeignCards()
     }, 400)
 
-    return () => {
+    const dispose = (): void => {
       disposed = true
+      if (liveRegistry.__dshChatTocDispose === dispose) liveRegistry.__dshChatTocDispose = undefined
       window.removeEventListener('mousemove', onMouseMove)
       window.clearInterval(timer)
       window.clearInterval(liveTimer)
@@ -1284,8 +1510,14 @@ export function apply(ctx: ClientContext): void {
       refreshHoveredLive = null
       window.clearTimeout(hideTimer)
       currentCard?.remove()
+      disposeNativeMenu?.()
+      searchBox?.remove()
+      searchBox = null
       document.querySelector('.dsh-top-capsule')?.remove()
+      pruneForeignCards()
     }
+    liveRegistry.__dshChatTocDispose = dispose
+    return dispose
   }, 'dsh-chat-toc: native in-place augment')
 }
 

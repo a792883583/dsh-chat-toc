@@ -2,6 +2,22 @@
 
 All notable changes to `dsh-chat-toc` will be documented in this file.
 
+## [0.5.5] - 2026-12-18
+
+### Added
+
+- **DSH 0.3+ 原生「更多操作」菜单集成**：通过可选 `ctx.inject(['contextMenus'])` 向官方 `sessionHeader` 菜单注册 4 个动作——搜索对话内容… / 仅高亮已收藏轮次 / 仅高亮代码或工具轮次 / 复制对话大纲为 Markdown；菜单实时显示过滤是否已开启。旧版 DSH 没有该服务时自动回退原来的内联工具栏。
+- 新增按需搜索条（顶部居中、自动聚焦、Esc 关闭），Enter 仍触发官方「加载更早」深度回溯；三语菜单与搜索文案。
+- 仅代码 / 工具过滤改为真实的轮次内容检测（`tool-call` 行、`pre`/`code` 代码块），不再用 `searchQuery='```'` 占位。
+- 测试 27 → 31：新增原生菜单注册/状态切换/释放、旧版仅槽位注入的回退路径、`cardPlacementForRail` 左右轨位置回归测试。
+
+### Fixed
+
+- **插件页 / 连接器页顶栏不再出现操作胶囊**：只在真正的对话页注入；有原生菜单时彻底不建胶囊，旧版胶囊也增加对话页判定。
+- **DSH 0.3.0-rc.4 TurnRail 移到左侧后的预览卡错位**：按轨道中心所在视口半区决定卡片位置（左轨放在右侧 `rail.right + 10`，旧右轨放在左侧 `innerWidth - rail.left + 12`），提取为纯函数 `cardPlacementForRail` 并加测试。
+- `updateRailMarks` 改为从刻度按钮向上找真正的轨道 `frame`，不再被新版多个 `*_frame` 布局容器干扰。
+- **热重载出现两张内容重复的预览卡**：`window.__dshChatTocDispose` 单实例接管，新实例释放旧实例；每次刷新清理不属于当前实例的孤立预览卡；旧实例的胶囊/搜索条/菜单注册同步清理。
+
 ## [0.5.4] - 2026-12-16
 
 ### Added

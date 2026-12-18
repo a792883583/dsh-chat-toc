@@ -140,6 +140,7 @@ test('client apply: injects style, registers the probe, and cleans up listeners 
     assert.match(appendedStyles[0].textContent, /\.dsh-enhanced-preview-card/)
 
     const cleanup = effectFn()
+    assert.deepEqual(injectCalls, [['slots'], ['contextMenus']])
     assert.equal(typeof cleanup, 'function')
     assert.equal(listeners.has('mousemove'), true)
     assert.equal(intervals.size, 2)
@@ -147,6 +148,84 @@ test('client apply: injects style, registers the probe, and cleans up listeners 
     cleanup()
     assert.equal(listeners.size, 0)
     assert.equal(intervals.size, 0)
+    // fallback path: inject returned no contextMenus in this scope, so capsule mode stays enabled
+    assert.equal(typeof window.__dshChatTocDispose, 'undefined')
+  } finally {
+    if (previousWindow !== undefined) Object.defineProperty(globalThis, 'window', previousWindow)
+    else delete globalThis.window
+    if (previousDocument !== undefined) Object.defineProperty(globalThis, 'document', previousDocument)
+    else delete globalThis.document
+  }
+})
+
+test('client apply: DSH 0.3+ registers chat-toc actions in the native 更多操作 menu and disposes them', async () => {
+  const definition = await loadClientBundle()
+  const requested = []
+  const plugin = definition.factory(requirePlatform(requested))
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document')
+
+  const document = {
+    head: { appendChild() {} },
+    createElement(tag) { return { tagName: tag, dataset: {}, style: {}, textContent: '' } },
+    body: { appendChild() {}, removeChild() {} },
+    querySelector() { return null },
+    querySelectorAll() { return [] },
+  }
+  const intervals = new Map()
+  let nextIntervalId = 1
+  const window = {
+    location: { pathname: '/', hash: '', href: 'http://localhost/' },
+    innerWidth: 1200,
+    addEventListener() {},
+    removeEventListener() {},
+    setInterval(handler, ms) { const id = nextIntervalId++; intervals.set(id, { handler, ms }); return id },
+    clearInterval(id) { intervals.delete(id) },
+    setTimeout() { return 0 },
+    clearTimeout() {},
+    localStorage: { getItem() { return null }, setItem() {} },
+  }
+  globalThis.window = window
+  globalThis.document = document
+  try {
+    let effectFn
+    let menuRegistration
+    let menuDisposed = false
+    const ctx = {
+      effect(fn) { effectFn = fn },
+      inject(names, fn) {
+        if (names[0] === 'slots') {
+          fn({ slots: { inject(_name, callback) { callback() }, register() { return () => {} } } })
+        }
+        if (names[0] === 'contextMenus') {
+          fn({ contextMenus: { register(input) { menuRegistration = input; return () => { menuDisposed = true } } } })
+        }
+      },
+    }
+    plugin.apply(ctx)
+    const cleanup = effectFn()
+    assert.ok(menuRegistration, 'contextMenus.register should be called')
+    assert.equal(menuRegistration.id, 'chat-toc.actions')
+    assert.equal(menuRegistration.target, 'sessionHeader')
+    assert.equal(typeof menuRegistration.resolve, 'function')
+    const items = menuRegistration.resolve({ sessionId: 's1' })
+    assert.deepEqual(items.map((item) => item.id), ['chat-toc.search', 'chat-toc.star', 'chat-toc.code', 'chat-toc.export'])
+    assert.equal(items[0].separatorBefore, true)
+    assert.ok(items.every((item) => typeof item.label === 'string' && item.label.length > 0))
+
+    items[1].run()
+    const starred = menuRegistration.resolve({ sessionId: 's1' })[1]
+    assert.match(starred.label, /取消/)
+    starred.run()
+    assert.doesNotMatch(menuRegistration.resolve({ sessionId: 's1' })[1].label, /取消/)
+    items[2].run()
+    assert.match(menuRegistration.resolve({ sessionId: 's1' })[2].label, /取消/)
+    items[2].run()
+
+    cleanup()
+    assert.equal(menuDisposed, true)
+    assert.equal(intervals.size, 0)
+    assert.equal(window.__dshChatTocDispose, undefined)
   } finally {
     if (previousWindow !== undefined) Object.defineProperty(globalThis, 'window', previousWindow)
     else delete globalThis.window

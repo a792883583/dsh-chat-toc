@@ -160,3 +160,14 @@ export function buildTocMarkdown(
   })
   return `# 对话大纲目录\n\n共 ${items.length} 条记录：\n\n${lines.join('\n')}\n`
 }
+
+/** 预览卡相对 TurnRail 的位置：0.3 起轨道在左侧，旧版在右侧，按轨道中心落在视口哪半边决定。 */
+export interface PreviewCardPlacement { top: number; right: number | null; left: number | null }
+export function cardPlacementForRail(rail: { left: number; right: number; width: number }, viewportWidth: number, top: number): PreviewCardPlacement {
+  const onRight = rail.left + rail.width / 2 >= viewportWidth / 2
+  return {
+    top,
+    right: onRight ? viewportWidth - rail.left + 12 : null,
+    left: onRight ? null : rail.right + 10,
+  }
+}

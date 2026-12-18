@@ -19,12 +19,15 @@ Un plugin de navegación y mejora de índice para la GUI web de DSH: **potencia 
   - Aislado por **ID de Sesión + clave única del mensaje (`chatAnchorKey`)**.
   - Conserva los destacados tras recargar la página o reiniciar el navegador; solo se eliminan si se borra o archiva la sesión.
 
-- **Barra de Herramientas en Línea (Layout Nativo)**:
-  - Integrada justo al lado del botón "Session 日志" en la barra superior nativa; evita colisiones con paneles laterales y previene barras de desplazamiento no deseadas.
-  - **🔍 Búsqueda Instantánea y Profunda**: Resaltado difuso en la vista actual; **en conversaciones largas, presione Enter para Búsqueda Profunda**, cargando automáticamente mensajes antiguos mediante "Cargar anteriores" hasta encontrar y desplazar hacia el objetivo.
-  - **💻 Cápsulas de Filtro de Código y Herramientas**: Filtros rápidos (`Todos` · `Código 💻` · `Herramientas ⚙️`) bajo el buscador para localizar al instante turnos con bloques de código o llamadas a herramientas.
-  - **⭐ Filtro de Destacados**: Atenúa las marcas no destacadas al 8%, mientras que las destacadas brillan como **líneas doradas de 22px con efecto resplandeciente**.
-  - **📋 Exportar Esquema Markdown**: Copia en un clic toda la estructura de la conversación en formato Markdown.
+- **Integración con el menú nativo «Más acciones» de DSH 0.3+ (respaldo automático para versiones anteriores)**:
+  - Cuando existe el menú oficial Más acciones, todas las funciones se integran allí: **Buscar en esta conversación… / Resaltar solo turnos destacados / Resaltar solo turnos de código o herramientas / Copiar índice como Markdown**. No se inyecta nada en la barra superior; las etiquetas reflejan el filtro activo y un segundo clic lo desactiva.
+  - En versiones anteriores sin ese menú se mantiene la barra inline original con las mismas capacidades. Ambas rutas solo aparecen en una conversación real, nunca en las páginas de Plugins o Conectores.
+  - **🔍 Búsqueda instantánea y profunda**: abre la barra para filtrar coincidencias visibles; pulsa Enter para recorrer el historial mediante «Cargar anteriores».
+  - **⭐ Solo destacados / 💻 código y herramientas**: solo se resaltan las marcas coincidentes (las destacadas, barras doradas de 22px); **📋 copia el índice Markdown** con un clic.
+
+- **Compatibilidad de diseño con DSH 0.3.0-rc.4**:
+  - La tarjeta de vista previa sigue la posición real del TurnRail: a su derecha en el nuevo diseño lateral izquierdo y a su izquierda en el diseño clásico derecho, sin recortes ni solapamiento con la barra lateral.
+  - La recarga en caliente libera la instancia anterior y elimina tarjetas/cápsulas huérfanas para evitar vistas previas duplicadas.
 
 - **Multilingüe y Adaptable a Temas**:
   - Sincronización automática con el idioma de DSH Web (español, inglés y chino).

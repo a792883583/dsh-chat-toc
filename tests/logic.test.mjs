@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  cardPlacementForRail,
   parseTurnFromAriaLabel,
   parseTurns,
   pickTurnPreview,
@@ -152,4 +153,18 @@ test('pickTurnPreview: merges each field independently in priority order', () =>
     response: 'stream',
   })
   assert.equal(pickTurnPreview(undefined, undefined, {}, ''), null)
+})
+
+test('cardPlacementForRail: new left-side rail places card to its right', () => {
+  assert.deepEqual(cardPlacementForRail({ left: 292, right: 320, width: 28 }, 1920, 364), { top: 364, right: null, left: 330 })
+})
+
+test('cardPlacementForRail: legacy right-side rail keeps distance from right edge', () => {
+  assert.deepEqual(cardPlacementForRail({ left: 1860, right: 1888, width: 28 }, 1920, 200), { top: 200, right: 72, left: null })
+})
+
+test('cardPlacementForRail: left-half rail in narrow viewport still places card right of it', () => {
+  const placement = cardPlacementForRail({ left: 100, right: 128, width: 28 }, 600, 80)
+  assert.equal(placement.left, 138)
+  assert.equal(placement.right, null)
 })

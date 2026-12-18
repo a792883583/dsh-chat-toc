@@ -19,12 +19,15 @@ A native conversation navigation and table-of-contents enhancer for the DSH Web 
   - Scoped by stable **Session ID + message unique anchor keys (`chatAnchorKey`)**.
   - Survives page refreshes and browser restarts without losing any starred marks; clears only when the session is archived or deleted.
 
-- **Inline Native Top Toolbar**:
-  - Embedded right beside the "Session Logs" action button in the native top bar; avoids sidebar collisions and never causes dual body scrollbars.
-  - **🔍 Instant & Deep Session History Search**: Instant fuzzy highlight for current page; **press Enter in long sessions to trigger Deep History Search**, automatically paging through earlier turns via the official "Load earlier" action until the target is found and smooth-scrolled into view!
-  - **💻 Code & Tools Filter Capsules**: Quick filter pills (`All` · `Code 💻` · `Tools ⚙️`) below the search bar to isolate turns with code blocks or tool calls in long conversations.
-  - **⭐ Starred-Only Filter**: Turns unstarred marks into subtle 8% opacities, while starred marks illuminate into **22px elongated golden lines with ambient particle glows**.
-  - **📋 Export Markdown Outline**: One-click button to extract the entire conversation turn hierarchy as formatted Markdown.
+- **Native DSH 0.3+ "More actions" menu integration (automatic legacy fallback)**:
+  - When the official More actions menu is available, every capability lives there: **Search this conversation… / Highlight starred turns only / Highlight code or tool turns only / Copy conversation outline as Markdown**. Nothing is injected into the top bar; item labels reflect the current filter state and a second click clears it.
+  - On older DSH builds without that menu, the original inline top-right toolbar is kept with the same capabilities. Both paths only render on an actual conversation page — never on the Plugins or Connectors pages.
+  - **🔍 Instant & deep session search**: open the search bar to highlight matches on screen; press Enter to walk older history through the official "Load earlier" action.
+  - **⭐ Starred-only / 💻 code & tool filter**: only matching rail marks stay highlighted (starred marks become 22px gold bars); **📋 copy the Markdown outline** in one click.
+
+- **DSH 0.3.0-rc.4 layout compatibility**:
+  - The preview popover now follows the real TurnRail position: to the right of the rail in the new left-side layout and to the left of it in the legacy right-side layout, so it is never clipped or covering the sidebar.
+  - Hot reload releases the previous plugin instance and prunes orphaned preview cards/capsules, preventing duplicate popovers.
 
 - **Multilingual & Theme Adaptive**:
   - Automatically reactive to DSH Web language settings (Chinese / English / Spanish).
