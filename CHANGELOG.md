@@ -2,6 +2,12 @@
 
 All notable changes to `dsh-chat-toc` will be documented in this file.
 
+## [0.5.6] - 2026-12-18
+
+### Changed
+
+- **三语 README「环境要求」更新到 DSH 0.3.0-rc.4**：移除「0.2.0-rc.1 当前最新」「peerDependencies <0.3.0」等过时表述，写明支持范围 `>=0.1.5-rc.2 <0.4.0`、已在 0.3.0-rc.4（WorkBench 内置版）实测；补充 0.3 的 contextMenus「更多操作」菜单、TurnRail 左侧布局与多 `*_frame`、仅对话页生效、热重载单实例等适配说明，并保留仍在使用的 DOM 契约（`data-chat-*`、aria-label 轮次号、`*_bubble` / `*_preview*`）。
+- `peerDependencies` 放宽为 `>=0.1.5-rc.2 <0.4.0`（package.json 与 package-lock 同步），避免在 DSH 0.3 上被 peer 范围拦截。
 ## [0.5.5] - 2026-12-18
 
 ### Added

@@ -45,16 +45,19 @@ A native conversation navigation and table-of-contents enhancer for the DSH Web 
 
 ## Requirements
 
-- **Minimum version: DSH host ≥ `0.1.5-rc.2`** (`@deepseek-ai/dsh-client-runtime` / `dsh-client-locale` / `dsh-client-ui-chat` ≥ `0.1.5-rc.2`). `peerDependencies` declares `>=0.1.5-rc.2 <0.3.0`.
-  This plugin relies on the following official DOM contracts, all of which exist only from `0.1.5-rc.2` onward:
-  - `data-chat-flow-kind` / `data-chat-turn` / `data-chat-anchor-key` (authoritative turn and row markers)
-  - the `data-chat-flow-kind="text"` vs `"reasoning"` distinction (to take the **answer body** and skip reasoning)
-  - the turn number inside each mark's `aria-label` (`chat.turnNavigation.jump`)
-  - `*_bubble` / `*_previewPrompt` / `*_previewResponse` (prompt text and the official-preview fallback)
-- **Verified on**: `0.1.5-rc.2`, `0.1.6-alpha.1/2`, and **`0.2.0-rc.1`** (current latest).
-- **Compatible with the breaking `0.2.0-rc.1` redesign**: that release **removed the `markPosition` class** and switched the rail to **virtualized rendering**. This plugin now anchors on the **mark button itself**, which works across both generations, and re-reads the DOM every time instead of caching mark element references.
-- **How it hooks in**: it keys off official **data attributes** (`data-chat-*`) and `aria-label` rather than fragile CSS-Module hashes, using "hash prefix + underscore" class substrings only where genuinely necessary.
-- **Dependencies**: a pure client-side enhancement. No other plugins, no host-side service, no extra configuration.
+- **Supported range**: DSH host `>=0.1.5-rc.2 <0.4.0` (updated in `peerDependencies`). A pure client-side enhancement — no other plugins, host service or extra configuration required.
+- **Verified on**: `0.1.5-rc.2`, `0.1.6-alpha.1/2`, `0.2.0-rc.1`, and **DSH `0.3.0-rc.4` (the latest bundled with WorkBench, tested on 2026-12-18)**.
+- **DSH 0.3.0-rc.4 compatibility notes**:
+  - **Official More actions menu**: when the host provides the `contextMenus` service, optional `ctx.inject(['contextMenus'])` registers Search this conversation… / Highlight starred turns only / Highlight code or tool turns only / Copy conversation outline as Markdown into the `sessionHeader` menu, with no toolbar capsule injected at all. Older DSH builds without that menu automatically keep the original inline toolbar with the same capabilities.
+  - **TurnRail moved to the left**: the new rail sits in the left gutter and the page now contains several `*_frame` layout/scroll containers. The plugin resolves the real rail by walking up from a mark button, and places the preview card on whichever side the rail occupies (left rail → card on its right; legacy right rail → card on its left), so it is never clipped or covering the sidebar.
+  - **Conversation pages only**: toolbar capsules and menu actions render only inside an actual conversation session; the Plugins and Connectors pages no longer show stray controls.
+  - **Single instance across hot reload**: the previous plugin instance is disposed and orphaned preview cards/capsules are pruned, preventing duplicate preview popovers.
+- **Official DOM contracts still used** (turn mapping, answer extraction and fallback preview):
+  - `data-chat-flow-kind` / `data-chat-turn` / `data-chat-anchor-key`; the `data-chat-flow-kind="text"` vs `"reasoning"` distinction lets the preview take the answer body and skip reasoning
+  - the turn number inside each mark button's `aria-label` (`chat.turnNavigation.jump`; localization changes only the template text, not the number)
+  - `*_bubble` / `*_previewPrompt` / `*_previewResponse` for prompt text and the official-preview fallback
+- **About `markPosition` and virtualization**: DSH removed the `markPosition` class and virtualized the rail in `0.2.0-rc.1`. This plugin anchors on the mark button itself and re-reads the DOM every time instead of caching element references.
+- **How it hooks in**: it keys off official data attributes and `aria-label` rather than fragile CSS-Module hashes, using "hash prefix + underscore" class substrings only where genuinely necessary.
 
 ## Installation
 

@@ -45,16 +45,19 @@ Un plugin de navegación y mejora de índice para la GUI web de DSH: **potencia 
 
 ## Requisitos
 
-- **Versión mínima: host DSH ≥ `0.1.5-rc.2`** (`@deepseek-ai/dsh-client-runtime` / `dsh-client-locale` / `dsh-client-ui-chat` ≥ `0.1.5-rc.2`). `peerDependencies` declara `>=0.1.5-rc.2 <0.3.0`.
-  Este plugin depende de los siguientes contratos DOM oficiales, que solo existen desde `0.1.5-rc.2`:
-  - `data-chat-flow-kind` / `data-chat-turn` / `data-chat-anchor-key` (marcadores autoritativos de turno y fila)
-  - la distinción `data-chat-flow-kind="text"` frente a `"reasoning"` (para tomar el **cuerpo de la respuesta** y omitir el razonamiento)
-  - el número de turno dentro del `aria-label` de cada marca (`chat.turnNavigation.jump`)
-  - `*_bubble` / `*_previewPrompt` / `*_previewResponse` (texto del prompt y respaldo de vista previa oficial)
-- **Verificado en**: `0.1.5-rc.2`, `0.1.6-alpha.1/2` y **`0.2.0-rc.1`** (última actual).
-- **Compatible con el rediseño rompedor de `0.2.0-rc.1`**: esa versión **eliminó la clase `markPosition`** y pasó el riel a **renderizado virtualizado**. Este plugin ahora se ancla en el **propio botón de marca**, válido en ambas generaciones, y vuelve a leer el DOM cada vez en lugar de cachear referencias a elementos.
-- **Cómo se integra**: se basa en **atributos de datos** oficiales (`data-chat-*`) y en `aria-label` en lugar de hashes frágiles de CSS Modules, usando subcadenas de clase «prefijo hash + guion bajo» solo cuando es realmente necesario.
-- **Dependencias**: una mejora puramente del lado del cliente. Sin otros plugins, sin servicio en el host y sin configuración adicional.
+- **Rango compatible**: host DSH `>=0.1.5-rc.2 <0.4.0` (actualizado en `peerDependencies`). Mejora puramente del lado del cliente: sin otros plugins, sin servicio en el host y sin configuración adicional.
+- **Verificado en**: `0.1.5-rc.2`, `0.1.6-alpha.1/2`, `0.2.0-rc.1` y **DSH `0.3.0-rc.4` (la última incluida en WorkBench, probada el 2026-12-18)**.
+- **Notas de compatibilidad con DSH 0.3.0-rc.4**:
+  - **Menú oficial «Más acciones»**: cuando el host ofrece el servicio `contextMenus`, `ctx.inject(['contextMenus'])` opcional registra Buscar en esta conversación… / Resaltar solo turnos destacados / Resaltar solo turnos de código o herramientas / Copiar índice como Markdown en el menú `sessionHeader`, sin inyectar ninguna cápsula en la barra superior. Las versiones antiguas sin ese menú conservan automáticamente la barra inline original con las mismas funciones.
+  - **TurnRail a la izquierda**: el nuevo riel está en el margen izquierdo y la página contiene varios contenedores `*_frame` de diseño/desplazamiento. El plugin localiza el riel real subiendo desde el botón de marca y coloca la tarjeta en el lado que ocupe el riel (riel izquierdo → tarjeta a su derecha; riel clásico derecho → a su izquierda), sin recortes ni solapamiento con la barra lateral.
+  - **Solo en páginas de conversación**: las cápsulas de la barra y las acciones del menú solo aparecen en una conversación real; las páginas de Plugins y Conectores ya no muestran controles sobrantes.
+  - **Instancia única tras recarga en caliente**: se libera la instancia anterior y se eliminan tarjetas/cápsulas huérfanas para evitar vistas previas duplicadas.
+- **Contratos DOM oficiales que siguen usándose** (correspondencia de turnos, extracción de respuestas y respaldo de vista previa):
+  - `data-chat-flow-kind` / `data-chat-turn` / `data-chat-anchor-key`; la distinción `data-chat-flow-kind="text"` frente a `"reasoning"` permite tomar el cuerpo de la respuesta y omitir el razonamiento
+  - el número de turno dentro del `aria-label` de cada botón de marca (`chat.turnNavigation.jump`; la localización solo cambia la plantilla, no el número)
+  - `*_bubble` / `*_previewPrompt` / `*_previewResponse` para el texto del prompt y el respaldo de vista previa oficial
+- **Sobre `markPosition` y la virtualización**: DSH eliminó la clase `markPosition` y virtualizó el riel en `0.2.0-rc.1`. Este plugin se ancla en el propio botón de marca y vuelve a leer el DOM cada vez, sin almacenar referencias de elementos.
+- **Cómo se integra**: se basa en atributos de datos oficiales y `aria-label` en lugar de hashes frágiles de CSS Modules, usando subcadenas de clase «prefijo hash + guion bajo» solo cuando es realmente necesario.
 
 ## Instalación
 
