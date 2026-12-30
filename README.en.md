@@ -45,8 +45,8 @@ A native conversation navigation and table-of-contents enhancer for the DSH Web 
 
 ## Requirements
 
-- **Supported range**: DSH host `>=0.1.5-rc.2 <0.4.0` (updated in `peerDependencies`). A pure client-side enhancement — no other plugins, host service or extra configuration required.
-- **Verified on**: `0.1.5-rc.2`, `0.1.6-alpha.1/2`, `0.2.0-rc.1`, and **DSH `0.3.0-rc.4` (the latest bundled with WorkBench, tested on 2026-12-18)**.
+- **Supported range**: DSH host `>=0.1.5-rc.2 <0.5.0` (updated in `peerDependencies`). A pure client-side enhancement — no other plugins, host service or extra configuration required.
+- **Verified on**: `0.1.5-rc.2`, `0.1.6-alpha.1/2`, `0.2.0-rc.1`, `0.3.0-rc.4`, and **DSH `0.4.0-rc.1` (bundled with WorkBench; isolated load + style injection tested on 2026-12-30)**.
 - **DSH 0.3.0-rc.4 compatibility notes**:
   - **Official More actions menu**: when the host provides the `contextMenus` service, optional `ctx.inject(['contextMenus'])` registers Search this conversation… / Highlight starred turns only / Highlight code or tool turns only / Copy conversation outline as Markdown into the `sessionHeader` menu, with no toolbar capsule injected at all. Older DSH builds without that menu automatically keep the original inline toolbar with the same capabilities.
   - **TurnRail moved to the left**: the new rail sits in the left gutter and the page now contains several `*_frame` layout/scroll containers. The plugin resolves the real rail by walking up from a mark button, and places the preview card on whichever side the rail occupies (left rail → card on its right; legacy right rail → card on its left), so it is never clipped or covering the sidebar.

@@ -2,6 +2,13 @@
 
 All notable changes to `dsh-chat-toc` will be documented in this file.
 
+## [0.5.7] - 2026-12-30
+
+### Changed
+
+- **适配 DSH 0.4**：`peerDependencies` 上界由 `<0.4.0` 放宽为 `<0.5.0`（package-lock 同步），三语 README 支持范围/已验证版本更新为 `0.4.0-rc.1`；实现未改动。
+- 隔离 DSH `0.4.0-rc.1` 实测：client bundle 正常加载并注入 `dsh-chat-toc-native` 样式，页面无未捕获异常；纯前端 DOM/contextMenus 契约沿用，继续兼容 0.1.5-rc.2 ～ 0.3.x。
+
 ## [0.5.6] - 2026-12-18
 
 ### Changed

@@ -45,8 +45,8 @@ Un plugin de navegación y mejora de índice para la GUI web de DSH: **potencia 
 
 ## Requisitos
 
-- **Rango compatible**: host DSH `>=0.1.5-rc.2 <0.4.0` (actualizado en `peerDependencies`). Mejora puramente del lado del cliente: sin otros plugins, sin servicio en el host y sin configuración adicional.
-- **Verificado en**: `0.1.5-rc.2`, `0.1.6-alpha.1/2`, `0.2.0-rc.1` y **DSH `0.3.0-rc.4` (la última incluida en WorkBench, probada el 2026-12-18)**.
+- **Rango compatible**: host DSH `>=0.1.5-rc.2 <0.5.0` (actualizado en `peerDependencies`). Mejora puramente del lado del cliente: sin otros plugins, sin servicio en el host y sin configuración adicional.
+- **Verificado en**: `0.1.5-rc.2`, `0.1.6-alpha.1/2`, `0.2.0-rc.1`, `0.3.0-rc.4` y **DSH `0.4.0-rc.1` (incluida en WorkBench; carga e inyección de estilos verificadas en entorno aislado el 2026-12-30)**.
 - **Notas de compatibilidad con DSH 0.3.0-rc.4**:
   - **Menú oficial «Más acciones»**: cuando el host ofrece el servicio `contextMenus`, `ctx.inject(['contextMenus'])` opcional registra Buscar en esta conversación… / Resaltar solo turnos destacados / Resaltar solo turnos de código o herramientas / Copiar índice como Markdown en el menú `sessionHeader`, sin inyectar ninguna cápsula en la barra superior. Las versiones antiguas sin ese menú conservan automáticamente la barra inline original con las mismas funciones.
   - **TurnRail a la izquierda**: el nuevo riel está en el margen izquierdo y la página contiene varios contenedores `*_frame` de diseño/desplazamiento. El plugin localiza el riel real subiendo desde el botón de marca y coloca la tarjeta en el lado que ocupe el riel (riel izquierdo → tarjeta a su derecha; riel clásico derecho → a su izquierda), sin recortes ni solapamiento con la barra lateral.
